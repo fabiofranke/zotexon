@@ -1,3 +1,5 @@
+use std::str::FromStr;
+
 use crate::ZOTEXON_VERSION;
 use crate::export::ExportTrigger;
 use crate::zotero_api::ExportFormat;
@@ -134,7 +136,7 @@ impl<TClient: ZoteroClient> FileExporter<TClient> {
         let mut reader = tokio::io::BufReader::new(file);
         let mut first_line = String::new();
         reader.read_line(&mut first_line).await.ok()?;
-        FileMetadata::try_from(first_line.trim()).ok()
+        FileMetadata::from_str(first_line.trim()).ok()
     }
 }
 
@@ -180,14 +182,14 @@ impl From<FileMetadata> for String {
     }
 }
 
-impl TryFrom<&str> for FileMetadata {
-    type Error = ();
+impl FromStr for FileMetadata {
+    type Err = ();
 
-    fn try_from(value: &str) -> Result<Self, Self::Error> {
-        if !value.starts_with(Self::PREFIX) {
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if !s.starts_with(Self::PREFIX) {
             return Err(());
         }
-        let without_prefix = value.trim_start_matches(Self::PREFIX).trim();
+        let without_prefix = s.trim_start_matches(Self::PREFIX).trim();
         serde_json::from_str(without_prefix).map_err(|_| ())
     }
 }
@@ -205,7 +207,7 @@ mod tests {
         };
         let headline_str: String = headline.into();
 
-        let parsed_headline = FileMetadata::try_from(headline_str.as_str());
+        let parsed_headline = FileMetadata::from_str(headline_str.as_str());
         assert!(parsed_headline.is_ok());
         let parsed_headline = parsed_headline.unwrap();
         assert_eq!(parsed_headline.library_version, 12345);
